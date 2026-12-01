@@ -86,32 +86,29 @@
 /* ---------------------------------------------------------------
    ORDER
    The hour of water opens the player for prayer before the service.
-   Then the Tuesday Youth Worship set, then the gather video, then the
-   rest. The water and the gather video play once per session; the
-   songs loop back to the top.
+   The water plays once per session; the songs loop back to the top.
    --------------------------------------------------------------- */
 const ITEMS = [
   { type: "video", id: "Jk88_BaEi00", title: "Still Water — pre-service", note: "60 min",            section: "Pre-Service", once: true },
+  { type: "video", id: "SzZZb6RbLJs", title: "Tremble",                note: "Mosaic MSC",           section: "Worship" },
+  { type: "video", id: "0_q3xdddl0E", title: "Your Grace Is Enough",   note: "Chris Tomlin",         section: "Worship" },
+  { type: "video", id: "zhmwQwXCK0o", title: "Lord I Need You",        note: "Matt Maher",           section: "Youth Worship" },
+  { type: "video", id: "ZvotrMIdTQw", title: "Cornerstone",            note: "Hillsong Worship",     section: "Worship" },
   { type: "video", id: "q6-FalGV_l4", title: "Here I Am to Worship",   note: "Chris Tomlin",         section: "Youth Worship" },
   { type: "video", id: "HSedYlGfBV8", title: "demons",                 note: "Josiah Queen",         section: "Youth Worship" },
-  { type: "video", id: "zhmwQwXCK0o", title: "Lord I Need You",        note: "Matt Maher",           section: "Youth Worship" },
   { type: "video", id: "-f4MUUMWMV4", title: "Goodness of God",        note: "Bethel Music",         section: "Youth Worship" },
-  { type: "video", id: "C1wFmXGPbUg", title: "Instrumental — gather",  note: "1:03",                 section: "Intro", once: true },
   { type: "video", id: "xhYboRutSGY", title: "Scandal of Grace",       note: "Hillsong UNITED",      section: "Worship" },
   { type: "video", id: "Rv55qS7v2-c", title: "Give Us Clean Hands",    note: "Chris Tomlin",         section: "Worship" },
   { type: "video", id: "rrVPo6dO2e8", title: "In the Room",            note: "Forrest Frank",        section: "Worship" },
   { type: "video", id: "3zARVp3420I", title: "Holy Spirit",            note: "Francesca Battistelli", section: "Worship" },
-  { type: "video", id: "ZvotrMIdTQw", title: "Cornerstone",            note: "Hillsong Worship",     section: "Worship" },
-  { type: "video", id: "SzZZb6RbLJs", title: "Tremble",                note: "Mosaic MSC",           section: "Worship" },
   { type: "video", id: "ifFovH-dhHw", title: "Living Hope",            note: "Phil Wickham",         section: "Worship" },
   { type: "video", id: "johgSkNj3-A", title: "Battle Belongs",         note: "Phil Wickham",         section: "Worship" },
-  { type: "video", id: "QyCLC67GC9U", title: "Run to the Father",      note: "Cody Carnes",          section: "Worship" },
-  { type: "video", id: "0_q3xdddl0E", title: "Your Grace Is Enough",   note: "Chris Tomlin",         section: "Worship" }
+  { type: "video", id: "QyCLC67GC9U", title: "Run to the Father",      note: "Cody Carnes",          section: "Worship" }
 ];
 
 const LOOP_START  = ITEMS.findIndex(i => !i.once);   /* the loop returns to the first song, not the water */
 const LOOP_END    = ITEMS.length - 1;
-const playedOnce  = new Set();           /* pre-service block and gather video play once per session */
+const playedOnce  = new Set();           /* pre-service block plays once per session */
 
 const stage = document.getElementById("stage");
 const hud = document.getElementById("hud");
@@ -164,7 +161,7 @@ function clearStage() {
 function mount(i) {
   index = Math.max(0, Math.min(ITEMS.length - 1, i));
   const item = ITEMS[index];
-  if (item.once) playedOnce.add(index);   /* pre-service block and gather video run once per session */
+  if (item.once) playedOnce.add(index);   /* pre-service block runs once per session */
   errBox.textContent = "";
   clearStage();
 
