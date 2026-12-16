@@ -35,4 +35,17 @@ q.volume=60; tick(); run('next()'); p=context.__player; p.ready(); assert.equal(
 p.time=184; tick(); assert.equal(run('index'),4); q=context.__player; q.ready(); assert.equal(q.volume,60); q.time=100; tick(); assert.equal(q.volume,60); q.duration=200; q.time=198; tick(); assert.equal(run('index'),5);
 p=mount(1); p.time=272; tick(); run('prev()'); q=context.__player; q.ready(); assert.equal(q.volume,60); run('next()'); p=context.__player; p.ready(); assert.equal(p.volume,60); p.time=280; tick(); assert.equal(run('index'),2);
 mount(ids.length-1); run('next()'); assert.equal(run('index'),1);
-console.log('PASS: playlist, fades, bounds, pause, seeks, restart, skip/prev, volume, stale timeout, normal end, loop');
+// Normal tracks must remember a return to the initial volume, even while paused.
+p=mount(2); p.volume=100; tick(); p=mount(2); assert.equal(p.volume,100);
+p.volume=60; tick(); p.pauseVideo(); tick();
+p.volume=100; tick(); run('next()'); q=context.__player; q.ready(); assert.equal(q.volume,100);
+// Fades are not operator changes; a paused fade and stale callbacks must not corrupt volume.
+q.time=181.5; tick(); assert.equal(q.volume,50); q.pauseVideo(); tick(); assert.equal(q.volume,50);
+run('next()'); p=context.__player; p.ready(); assert.equal(p.volume,100);
+q.config.events.onReady({target:q}); q.config.events.onStateChange({target:q,data:0});
+q.config.events.onError({target:q,data:150}); timeouts.forEach(fn=>fn());
+assert.equal(context.__player,p); assert.equal(p.volume,100); assert.equal(run('index'),4);
+// A user change during a fade is converted back to the unfaded volume.
+p=mount(3); p.time=181.5; tick(); p.volume=30; tick(); assert.equal(p.volume,30);
+run('next()'); q=context.__player; q.ready(); assert.equal(q.volume,60);
+console.log('PASS: playlist, fades, bounds, pause, seeks, restart, skip/prev, volume round-trip, callbacks, normal end, loop');

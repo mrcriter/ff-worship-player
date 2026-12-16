@@ -125,6 +125,7 @@ function rememberVolume() {
   const current = player.getVolume();
   if (Math.abs(current - lastVolume) > 1) {
     volume = fadeFactor > 0 ? Math.min(100, current / fadeFactor) : current;
+    lastVolume = current;
   }
 }
 
