@@ -90,8 +90,9 @@
    --------------------------------------------------------------- */
 const ITEMS = [
   { type: "video", id: "Jk88_BaEi00", title: "Still Water — pre-service", note: "60 min",            section: "Pre-Service", once: true },
+  { type: "video", id: "johgSkNj3-A", title: "Battle Belongs",         note: "Phil Wickham",         section: "Worship", fade: [268, 275] },
   { type: "video", id: "U_flY5MIoLM", title: "Run to the Father",      note: "Cody Carnes",          section: "Worship" },
-  { type: "video", id: "AhLjRpLwlHg", title: "Tremble",                note: "Mosaic MSC",           section: "Worship" },
+  { type: "video", id: "AhLjRpLwlHg", title: "Tremble",                note: "Mosaic MSC",           section: "Worship", fade: [179, 184] },
   { type: "video", id: "0_q3xdddl0E", title: "Your Grace Is Enough",   note: "Chris Tomlin",         section: "Worship" },
   { type: "video", id: "zhmwQwXCK0o", title: "Lord I Need You",        note: "Matt Maher",           section: "Youth Worship" },
   { type: "video", id: "ZvotrMIdTQw", title: "Cornerstone",            note: "Hillsong Worship",     section: "Worship" },
@@ -102,8 +103,7 @@ const ITEMS = [
   { type: "video", id: "Rv55qS7v2-c", title: "Give Us Clean Hands",    note: "Chris Tomlin",         section: "Worship" },
   { type: "video", id: "rrVPo6dO2e8", title: "In the Room",            note: "Forrest Frank",        section: "Worship" },
   { type: "video", id: "3zARVp3420I", title: "Holy Spirit",            note: "Francesca Battistelli", section: "Worship" },
-  { type: "video", id: "ifFovH-dhHw", title: "Living Hope",            note: "Phil Wickham",         section: "Worship" },
-  { type: "video", id: "johgSkNj3-A", title: "Battle Belongs",         note: "Phil Wickham",         section: "Worship" }
+  { type: "video", id: "ifFovH-dhHw", title: "Living Hope",            note: "Phil Wickham",         section: "Worship" }
 ];
 
 const LOOP_START  = ITEMS.findIndex(i => !i.once);   /* the loop returns to the first song, not the water */
@@ -117,6 +117,16 @@ const startScreen = document.getElementById("start");
 const errBox = document.getElementById("err");
 
 let player = null, index = 0, ticker = null, starting = false;
+let volume = 100, lastVolume = null, fadeFactor = 1;
+
+/* Keep the operator's volume across videos, without treating our fade as a change. */
+function rememberVolume() {
+  if (!player || !player.getVolume || lastVolume === null) return;
+  const current = player.getVolume();
+  if (Math.abs(current - lastVolume) > 1) {
+    volume = fadeFactor > 0 ? Math.min(100, current / fadeFactor) : current;
+  }
+}
 
 /* ---------- chrome that fades out when nobody touches the mouse ---------- */
 let hideT = null;
@@ -152,6 +162,9 @@ function loadYtApi() {
 function clearStage() {
   clearInterval(ticker);
   ticker = null;
+  try { rememberVolume(); } catch (_) {}
+  fadeFactor = 1;
+  lastVolume = null;
   if (player && player.destroy) { try { player.destroy(); } catch (_) {} }
   player = null;
   window.__player = null;
@@ -179,19 +192,23 @@ function mount(i) {
     },
     events: {
       onReady: e => {
+        if (e.target !== player) return;
         e.target.playVideo();
         killCaptions(e.target);
         /* browsers only allow muted autoplay; the click on the start screen
            is what lets us turn sound back on a moment later */
-        setTimeout(() => { try { e.target.unMute(); e.target.setVolume(100); } catch (_) {} }, 900);
+        e.target.setVolume(volume);
+        lastVolume = volume;
+        setTimeout(() => { if (e.target === player) { try { e.target.unMute(); } catch (_) {} } }, 900);
         watchEnd();
       },
       onStateChange: e => {
+        if (e.target !== player) return;
         killCaptions(e.target);
         setPauseUi(e.data === YT.PlayerState.PLAYING);
         if (e.data === YT.PlayerState.ENDED) next();
       },
-      onError: e => { errBox.textContent = "Video " + item.id + " error " + e.data; next(); }
+      onError: e => { if (e.target === player) { errBox.textContent = "Video " + item.id + " error " + e.data; next(); } }
     }
   });
 }
@@ -209,7 +226,17 @@ function watchEnd() {
       } catch (_) {}
     }
     const d = player.getDuration(), t = player.getCurrentTime();
-    if (d > 0 && t > 0 && d - t <= 2) { clearInterval(ticker); next(); }
+    const fade = ITEMS[index].fade;
+    if (fade && t >= fade[1]) { clearInterval(ticker); next(); return; }
+    if (d > 0 && t > 0 && d - t <= 2) { clearInterval(ticker); next(); return; }
+    if (fade) {
+      rememberVolume();
+      fadeFactor = Math.max(0, Math.min(1, (fade[1] - t) / (fade[1] - fade[0])));
+      lastVolume = Math.round(volume * fadeFactor);
+      player.setVolume(lastVolume);
+    } else {
+      rememberVolume();
+    }
   }, 500);
 }
 
