@@ -1,0 +1,51 @@
+// Run with: node test-player.js. Executes the actual inline player script with a mock YouTube API.
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+const html = fs.readFileSync(__dirname + '/index.html', 'utf8');
+const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
+const elements = new Map();
+function element(id) {
+  if (!elements.has(id)) elements.set(id, {style:{}, classList:{add(){},remove(){}}, addEventListener(){}, appendChild(){}, innerHTML:'', textContent:''});
+  return elements.get(id);
+}
+let intervals = new Map(), timeouts = [], nextId = 0;
+class MockPlayer {
+  constructor(id, config) { this.config=config; this.time=0; this.duration=300; this.volume=100; this.state=1; this.muted=true; }
+  ready() { this.config.events.onReady({target:this}); }
+  playVideo() { this.state=1; } pauseVideo() { this.state=2; } unMute() { this.muted=false; }
+  getPlayerState() { return this.state; } getDuration() { return this.duration; } getCurrentTime() { return this.time; }
+  getVolume() { return this.volume; } setVolume(v) { assert(v >= 0 && v <= 100); this.volume=v; }
+  seekTo(t) { this.time=t; } destroy() { this.destroyed=true; } unloadModule() {} setOption() {} getOption() { return {}; }
+}
+const context = vm.createContext({console, document:{getElementById:element,createElement:()=>element('new'),addEventListener(){},head:{appendChild(){}}}, location:{protocol:'http:'}, YT:{Player:MockPlayer,PlayerState:{PLAYING:1,ENDED:0}}, setInterval(fn){let id=++nextId;intervals.set(id,fn);return id;},clearInterval(id){intervals.delete(id)},setTimeout(fn){timeouts.push(fn);return ++nextId},clearTimeout(){}});
+context.window=context;
+vm.runInContext(script, context);
+const run = s => vm.runInContext(s,context);
+function mount(i) { run(`mount(${i})`); const p=context.__player; p.ready(); return p; }
+function tick() { for (const fn of [...intervals.values()]) fn(); }
+const ids = Array.from(run('ITEMS.map(i => i.id)'));
+assert.equal(ids[0], 'Jk88_BaEi00'); assert.equal(ids[1], 'johgSkNj3-A'); assert.equal(ids.filter(x=>x==='johgSkNj3-A').length,1);
+assert.deepEqual(ids.slice(2), ['U_flY5MIoLM','AhLjRpLwlHg','0_q3xdddl0E','zhmwQwXCK0o','ZvotrMIdTQw','q6-FalGV_l4','HSedYlGfBV8','-f4MUUMWMV4','xhYboRutSGY','Rv55qS7v2-c','rrVPo6dO2e8','3zARVp3420I','ifFovH-dhHw']);
+let p=mount(1); p.time=267.9; tick(); assert.equal(p.volume,100); p.time=268; tick(); assert.equal(p.volume,100); p.time=271.5; tick(); assert.equal(p.volume,50);
+p.pauseVideo(); tick(); assert.equal(p.volume,50); p.time=269; tick(); assert.equal(p.volume,86); p.time=200; tick(); assert.equal(p.volume,100);
+p.time=274.9; tick(); assert(p.volume>0 && p.volume<3); p.time=275; tick(); assert.equal(run('index'),2); assert(p.destroyed);
+let q=context.__player; q.ready(); assert.equal(q.volume,100); timeouts.forEach(fn=>fn()); assert(p.muted); assert(!q.muted);
+q.volume=60; tick(); run('next()'); p=context.__player; p.ready(); assert.equal(p.volume,60); p.duration=186; p.time=179; tick(); assert.equal(p.volume,60); p.time=181.5; tick(); assert.equal(p.volume,30); p.time=180; tick(); assert.equal(p.volume,48); run('restart()'); tick(); assert.equal(p.volume,60);
+p.time=184; tick(); assert.equal(run('index'),4); q=context.__player; q.ready(); assert.equal(q.volume,60); q.time=100; tick(); assert.equal(q.volume,60); q.duration=200; q.time=198; tick(); assert.equal(run('index'),5);
+p=mount(1); p.time=272; tick(); run('prev()'); q=context.__player; q.ready(); assert.equal(q.volume,60); run('next()'); p=context.__player; p.ready(); assert.equal(p.volume,60); p.time=280; tick(); assert.equal(run('index'),2);
+mount(ids.length-1); run('next()'); assert.equal(run('index'),1);
+// Normal tracks must remember a return to the initial volume, even while paused.
+p=mount(2); p.volume=100; tick(); p=mount(2); assert.equal(p.volume,100);
+p.volume=60; tick(); p.pauseVideo(); tick();
+p.volume=100; tick(); run('next()'); q=context.__player; q.ready(); assert.equal(q.volume,100);
+// Fades are not operator changes; a paused fade and stale callbacks must not corrupt volume.
+q.time=181.5; tick(); assert.equal(q.volume,50); q.pauseVideo(); tick(); assert.equal(q.volume,50);
+run('next()'); p=context.__player; p.ready(); assert.equal(p.volume,100);
+q.config.events.onReady({target:q}); q.config.events.onStateChange({target:q,data:0});
+q.config.events.onError({target:q,data:150}); timeouts.forEach(fn=>fn());
+assert.equal(context.__player,p); assert.equal(p.volume,100); assert.equal(run('index'),4);
+// A user change during a fade is converted back to the unfaded volume.
+p=mount(3); p.time=181.5; tick(); p.volume=30; tick(); assert.equal(p.volume,30);
+run('next()'); q=context.__player; q.ready(); assert.equal(q.volume,60);
+console.log('PASS: playlist, fades, bounds, pause, seeks, restart, skip/prev, volume round-trip, callbacks, normal end, loop');
