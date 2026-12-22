@@ -25,15 +25,15 @@ const run = s => vm.runInContext(s,context);
 function mount(i) { run(`mount(${i})`); const p=context.__player; p.ready(); return p; }
 function tick() { for (const fn of [...intervals.values()]) fn(); }
 const ids = Array.from(run('ITEMS.map(i => i.id)'));
-assert.equal(ids[0], '5oHzTHtcl-Y'); assert.equal(run('ITEMS[0].once'), true); assert.equal(ids[1], 'johgSkNj3-A'); assert.equal(ids.filter(x=>x==='johgSkNj3-A').length,1);
+assert.equal(ids[0], '5oHzTHtcl-Y'); assert.equal(run('ITEMS[0].once'), true); assert.equal(ids[1], 'UgWahIiG_bY'); assert.equal(ids.filter(x=>x==='UgWahIiG_bY').length,1); assert.equal(run('ITEMS[1].fade'), undefined);
 assert.deepEqual(ids.slice(2), ['U_flY5MIoLM','AhLjRpLwlHg','0_q3xdddl0E','zhmwQwXCK0o','ZvotrMIdTQw','q6-FalGV_l4','HSedYlGfBV8','-f4MUUMWMV4','xhYboRutSGY','Rv55qS7v2-c','rrVPo6dO2e8','3zARVp3420I','ifFovH-dhHw']);
-let p=mount(1); p.time=267.9; tick(); assert.equal(p.volume,100); p.time=268; tick(); assert.equal(p.volume,100); p.time=271.5; tick(); assert.equal(p.volume,50);
-p.pauseVideo(); tick(); assert.equal(p.volume,50); p.time=269; tick(); assert.equal(p.volume,86); p.time=200; tick(); assert.equal(p.volume,100);
-p.time=274.9; tick(); assert(p.volume>0 && p.volume<3); p.time=275; tick(); assert.equal(run('index'),2); assert(p.destroyed);
+let p=mount(1); p.duration=275.468; p.time=268; tick(); assert.equal(p.volume,100); p.time=271.5; tick(); assert.equal(p.volume,100);
+p.pauseVideo(); tick(); assert.equal(p.volume,100); p.time=273; tick(); assert.equal(run('index'),1);
+p.time=273.468; tick(); assert.equal(run('index'),2); assert(p.destroyed);
 let q=context.__player; q.ready(); assert.equal(q.volume,100); timeouts.forEach(fn=>fn()); assert(p.muted); assert(!q.muted);
 q.volume=60; tick(); run('next()'); p=context.__player; p.ready(); assert.equal(p.volume,60); p.duration=186; p.time=179; tick(); assert.equal(p.volume,60); p.time=181.5; tick(); assert.equal(p.volume,30); p.time=180; tick(); assert.equal(p.volume,48); run('restart()'); tick(); assert.equal(p.volume,60);
 p.time=184; tick(); assert.equal(run('index'),4); q=context.__player; q.ready(); assert.equal(q.volume,60); q.time=100; tick(); assert.equal(q.volume,60); q.duration=200; q.time=198; tick(); assert.equal(run('index'),5);
-p=mount(1); p.time=272; tick(); run('prev()'); q=context.__player; q.ready(); assert.equal(q.volume,60); run('next()'); p=context.__player; p.ready(); assert.equal(p.volume,60); p.time=280; tick(); assert.equal(run('index'),2);
+p=mount(3); p.duration=186; p.time=181.5; tick(); assert.equal(p.volume,30); run('prev()'); q=context.__player; q.ready(); assert.equal(q.volume,60); run('next()'); p=context.__player; p.ready(); assert.equal(p.volume,60); p.time=184; tick(); assert.equal(run('index'),4);
 mount(ids.length-1); run('next()'); assert.equal(run('index'),1);
 // Normal tracks must remember a return to the initial volume, even while paused.
 p=mount(2); p.volume=100; tick(); p=mount(2); assert.equal(p.volume,100);
