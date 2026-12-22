@@ -12,7 +12,8 @@ function element(id) {
 let intervals = new Map(), timeouts = [], nextId = 0;
 class MockPlayer {
   constructor(id, config) { this.config=config; this.time=0; this.duration=300; this.volume=100; this.state=1; this.muted=true; }
-  ready() { this.config.events.onReady({target:this}); }
+  getIframe() { return this.iframe ||= {}; }
+  ready() { this.config.events.onReady({target:this}); assert.equal(this.iframe.tabIndex, -1); }
   playVideo() { this.state=1; } pauseVideo() { this.state=2; } unMute() { this.muted=false; }
   getPlayerState() { return this.state; } getDuration() { return this.duration; } getCurrentTime() { return this.time; }
   getVolume() { return this.volume; } setVolume(v) { assert(v >= 0 && v <= 100); this.volume=v; }
