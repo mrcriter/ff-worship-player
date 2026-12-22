@@ -25,7 +25,7 @@ const run = s => vm.runInContext(s,context);
 function mount(i) { run(`mount(${i})`); const p=context.__player; p.ready(); return p; }
 function tick() { for (const fn of [...intervals.values()]) fn(); }
 const ids = Array.from(run('ITEMS.map(i => i.id)'));
-assert.equal(ids[0], 'Jk88_BaEi00'); assert.equal(ids[1], 'johgSkNj3-A'); assert.equal(ids.filter(x=>x==='johgSkNj3-A').length,1);
+assert.equal(ids[0], '5oHzTHtcl-Y'); assert.equal(run('ITEMS[0].once'), true); assert.equal(ids[1], 'johgSkNj3-A'); assert.equal(ids.filter(x=>x==='johgSkNj3-A').length,1);
 assert.deepEqual(ids.slice(2), ['U_flY5MIoLM','AhLjRpLwlHg','0_q3xdddl0E','zhmwQwXCK0o','ZvotrMIdTQw','q6-FalGV_l4','HSedYlGfBV8','-f4MUUMWMV4','xhYboRutSGY','Rv55qS7v2-c','rrVPo6dO2e8','3zARVp3420I','ifFovH-dhHw']);
 let p=mount(1); p.time=267.9; tick(); assert.equal(p.volume,100); p.time=268; tick(); assert.equal(p.volume,100); p.time=271.5; tick(); assert.equal(p.volume,50);
 p.pauseVideo(); tick(); assert.equal(p.volume,50); p.time=269; tick(); assert.equal(p.volume,86); p.time=200; tick(); assert.equal(p.volume,100);

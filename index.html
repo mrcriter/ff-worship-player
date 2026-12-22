@@ -85,11 +85,11 @@
 <script>
 /* ---------------------------------------------------------------
    ORDER
-   The hour of water opens the player for prayer before the service.
-   The water plays once per session; the songs loop back to the top.
+   The instrumental opens the player for prayer before the service.
+   It plays once per session; the songs loop back to the top.
    --------------------------------------------------------------- */
 const ITEMS = [
-  { type: "video", id: "Jk88_BaEi00", title: "Still Water — pre-service", note: "60 min",            section: "Pre-Service", once: true },
+  { type: "video", id: "5oHzTHtcl-Y", title: "Be Still in the Presence of God", note: "Instrumental · 60 min", section: "Pre-Service", once: true },
   { type: "video", id: "johgSkNj3-A", title: "Battle Belongs",         note: "Phil Wickham",         section: "Worship", fade: [268, 275] },
   { type: "video", id: "U_flY5MIoLM", title: "Run to the Father",      note: "Cody Carnes",          section: "Worship" },
   { type: "video", id: "AhLjRpLwlHg", title: "Tremble",                note: "Mosaic MSC",           section: "Worship", fade: [179, 184] },
@@ -106,7 +106,7 @@ const ITEMS = [
   { type: "video", id: "ifFovH-dhHw", title: "Living Hope",            note: "Phil Wickham",         section: "Worship" }
 ];
 
-const LOOP_START  = ITEMS.findIndex(i => !i.once);   /* the loop returns to the first song, not the water */
+const LOOP_START  = ITEMS.findIndex(i => !i.once);   /* the loop returns to the first song, not the intro */
 const LOOP_END    = ITEMS.length - 1;
 const playedOnce  = new Set();           /* pre-service block plays once per session */
 
