@@ -26,7 +26,7 @@ const run = s => vm.runInContext(s,context);
 function mount(i) { run(`mount(${i})`); const p=context.__player; p.ready(); return p; }
 function tick() { for (const fn of [...intervals.values()]) fn(); }
 const ids = Array.from(run('ITEMS.map(i => i.id)'));
-assert.equal(ids[0], '5oHzTHtcl-Y'); assert.equal(run('ITEMS[0].once'), true); assert.equal(ids[1], 'UgWahIiG_bY'); assert.equal(ids.filter(x=>x==='UgWahIiG_bY').length,1); assert.equal(run('ITEMS[1].fade'), undefined);
+assert.equal(ids[0], '1VMI7nffU-Q'); assert.equal(run('ITEMS[0].once'), true); assert.equal(ids[1], 'UgWahIiG_bY'); assert.equal(ids.filter(x=>x==='UgWahIiG_bY').length,1); assert.equal(run('ITEMS[1].fade'), undefined);
 assert.deepEqual(ids.slice(2), ['U_flY5MIoLM','AhLjRpLwlHg','0_q3xdddl0E','zhmwQwXCK0o','ZvotrMIdTQw','q6-FalGV_l4','HSedYlGfBV8','-f4MUUMWMV4','xhYboRutSGY','Rv55qS7v2-c','rrVPo6dO2e8','3zARVp3420I','ifFovH-dhHw']);
 let p=mount(1); p.duration=275.468; p.time=268; tick(); assert.equal(p.volume,100); p.time=271.5; tick(); assert.equal(p.volume,100);
 p.pauseVideo(); tick(); assert.equal(p.volume,100); p.time=273; tick(); assert.equal(run('index'),1);
