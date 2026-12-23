@@ -26,18 +26,18 @@ const run = s => vm.runInContext(s,context);
 function mount(i) { run(`mount(${i})`); const p=context.__player; p.ready(); return p; }
 function tick() { for (const fn of [...intervals.values()]) fn(); }
 const ids = Array.from(run('ITEMS.map(i => i.id)'));
-assert.equal(ids[0], '1VMI7nffU-Q'); assert.equal(run('ITEMS[0].once'), true); assert.equal(ids[1], 'UgWahIiG_bY'); assert.equal(ids.filter(x=>x==='UgWahIiG_bY').length,1); assert.equal(run('ITEMS[1].fade'), undefined);
-assert.deepEqual(ids.slice(2), ['U_flY5MIoLM','AhLjRpLwlHg','0_q3xdddl0E','zhmwQwXCK0o','ZvotrMIdTQw','q6-FalGV_l4','HSedYlGfBV8','-f4MUUMWMV4','xhYboRutSGY','Rv55qS7v2-c','rrVPo6dO2e8','3zARVp3420I','ifFovH-dhHw']);
-let p=mount(1); p.duration=275.468; p.time=268; tick(); assert.equal(p.volume,100); p.time=271.5; tick(); assert.equal(p.volume,100);
-p.pauseVideo(); tick(); assert.equal(p.volume,100); p.time=273; tick(); assert.equal(run('index'),1);
-p.time=273.468; tick(); assert.equal(run('index'),2); assert(p.destroyed);
+assert.equal(ids[0], '1VMI7nffU-Q'); assert.equal(run('ITEMS[0].once'), true); assert.equal(ids[1], 'ifFovH-dhHw'); assert.equal(ids.filter(x=>x==='ifFovH-dhHw').length,1); assert.equal(run('ITEMS[2].fade'), undefined);
+assert.deepEqual(ids.slice(2), ['UgWahIiG_bY','U_flY5MIoLM','AhLjRpLwlHg','0_q3xdddl0E','zhmwQwXCK0o','ZvotrMIdTQw','q6-FalGV_l4','HSedYlGfBV8','-f4MUUMWMV4','xhYboRutSGY','Rv55qS7v2-c','rrVPo6dO2e8','3zARVp3420I']);
+let p=mount(2); p.duration=275.468; p.time=268; tick(); assert.equal(p.volume,100); p.time=271.5; tick(); assert.equal(p.volume,100);
+p.pauseVideo(); tick(); assert.equal(p.volume,100); p.time=273; tick(); assert.equal(run('index'),2);
+p.time=273.468; tick(); assert.equal(run('index'),3); assert(p.destroyed);
 let q=context.__player; q.ready(); assert.equal(q.volume,100); timeouts.forEach(fn=>fn()); assert(p.muted); assert(!q.muted);
 q.volume=60; tick(); run('next()'); p=context.__player; p.ready(); assert.equal(p.volume,60); p.duration=186; p.time=179; tick(); assert.equal(p.volume,60); p.time=181.5; tick(); assert.equal(p.volume,30); p.time=180; tick(); assert.equal(p.volume,48); run('restart()'); tick(); assert.equal(p.volume,60);
-p.time=184; tick(); assert.equal(run('index'),4); q=context.__player; q.ready(); assert.equal(q.volume,60); q.time=100; tick(); assert.equal(q.volume,60); q.duration=200; q.time=198; tick(); assert.equal(run('index'),5);
-p=mount(3); p.duration=186; p.time=181.5; tick(); assert.equal(p.volume,30); run('prev()'); q=context.__player; q.ready(); assert.equal(q.volume,60); run('next()'); p=context.__player; p.ready(); assert.equal(p.volume,60); p.time=184; tick(); assert.equal(run('index'),4);
-mount(ids.length-1); run('next()'); assert.equal(run('index'),1);
+p.time=184; tick(); assert.equal(run('index'),5); q=context.__player; q.ready(); assert.equal(q.volume,60); q.time=100; tick(); assert.equal(q.volume,60); q.duration=200; q.time=198; tick(); assert.equal(run('index'),6);
+p=mount(4); p.duration=186; p.time=181.5; tick(); assert.equal(p.volume,30); run('prev()'); q=context.__player; q.ready(); assert.equal(q.volume,60); run('next()'); p=context.__player; p.ready(); assert.equal(p.volume,60); p.time=184; tick(); assert.equal(run('index'),5);
+mount(ids.length-1); run('next()'); assert.equal(run('index'),1); assert.equal(run('ITEMS[index].id'), 'ifFovH-dhHw');
 // Normal tracks must remember a return to the initial volume, even while paused.
-p=mount(2); p.volume=100; tick(); p=mount(2); assert.equal(p.volume,100);
+p=mount(3); p.volume=100; tick(); p=mount(3); assert.equal(p.volume,100);
 p.volume=60; tick(); p.pauseVideo(); tick();
 p.volume=100; tick(); run('next()'); q=context.__player; q.ready(); assert.equal(q.volume,100);
 // Fades are not operator changes; a paused fade and stale callbacks must not corrupt volume.
@@ -45,8 +45,8 @@ q.time=181.5; tick(); assert.equal(q.volume,50); q.pauseVideo(); tick(); assert.
 run('next()'); p=context.__player; p.ready(); assert.equal(p.volume,100);
 q.config.events.onReady({target:q}); q.config.events.onStateChange({target:q,data:0});
 q.config.events.onError({target:q,data:150}); timeouts.forEach(fn=>fn());
-assert.equal(context.__player,p); assert.equal(p.volume,100); assert.equal(run('index'),4);
+assert.equal(context.__player,p); assert.equal(p.volume,100); assert.equal(run('index'),5);
 // A user change during a fade is converted back to the unfaded volume.
-p=mount(3); p.time=181.5; tick(); p.volume=30; tick(); assert.equal(p.volume,30);
+p=mount(4); p.time=181.5; tick(); p.volume=30; tick(); assert.equal(p.volume,30);
 run('next()'); q=context.__player; q.ready(); assert.equal(q.volume,60);
 console.log('PASS: playlist, fades, bounds, pause, seeks, restart, skip/prev, volume round-trip, callbacks, normal end, loop');
