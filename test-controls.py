@@ -17,7 +17,7 @@ window.YT = {PlayerState:{PLAYING:1, ENDED:0}, Player: class {
   const frame=document.createElement('iframe');
   frame.srcdoc=`<button id="vendor" style="position:absolute;left:60%;top:60%" onclick="this.textContent='clicked'">vendor prompt</button>`;
   document.getElementById(id).replaceWith(frame); this.frame=frame;
-  setTimeout(()=>config.events.onReady({target:this}),0);
+  setTimeout(()=>{config.events.onReady({target:this}); this.ready=true},0);
  }
  getIframe(){return this.frame} playVideo(){this.state=1} pauseVideo(){this.state=2}
  getPlayerState(){return this.state} getDuration(){return 300} getCurrentTime(){return this.time}
@@ -35,8 +35,11 @@ with sync_playwright() as p:
     if not args.live:
         page.add_init_script(mock)
     page.goto(args.origin, wait_until='domcontentloaded')
-    page.locator('#start').click()
-    page.wait_for_function('window.__player && window.__player.getIframe && window.__player.getIframe().tabIndex === -1', timeout=30000)
+    page.keyboard.press('Enter')
+    page.wait_for_function('window.__player && window.__player.getIframe && window.__player.getPlayerState && window.__player.getIframe().isConnected', timeout=30000)
+    if not args.live:
+        page.wait_for_function('window.__player.ready === true')
+    assert page.locator('iframe').evaluate('(e) => e.tabIndex') >= 0
     if args.live:
         frame = page.frame_locator('iframe')
         ad_seen = False
@@ -44,10 +47,16 @@ with sync_playwright() as p:
         for _ in range(30):
             ad_seen |= frame.locator('.html5-video-player.ad-showing, .html5-video-player.ad-interrupting').count() > 0
             if skip.count() and skip.first.is_visible():
-                skip.first.click(timeout=5000)
-                page.wait_for_function('window.__player && window.__player.getVideoData().video_id === ITEMS[0].id', timeout=10000)
-                frame.locator('.html5-video-player:not(.ad-showing):not(.ad-interrupting)').wait_for(timeout=20000)
-                print('PASS clicked real YouTube skip button; ad exited')
+                for _ in range(30):
+                    page.keyboard.press('Tab')
+                    if skip.first.evaluate('(e) => e === document.activeElement'):
+                        page.keyboard.press('Enter')
+                        page.wait_for_function('window.__player && window.__player.getVideoData().video_id === ITEMS[0].id', timeout=10000)
+                        frame.locator('.html5-video-player:not(.ad-showing):not(.ad-interrupting)').wait_for(timeout=20000)
+                        print('PASS keyboard Tab/Enter real YouTube skip button; ad exited')
+                        break
+                else:
+                    raise AssertionError('Real Skip button not reachable by keyboard')
                 break
             page.wait_for_timeout(500)
         else:
@@ -65,6 +74,18 @@ with sync_playwright() as p:
         page.wait_for_function('index === 1 && window.__player.getCurrentTime() < 10 && window.__player.getPlayerState() === 1', timeout=30000)
         print('PASS live expected video playback and seek/restart', before, page.evaluate('window.__player.getCurrentTime()'))
     else:
+        # Start with the keyboard and traverse into the vendor document without
+        # clicking or forcing iframe focus. This fails if onReady removes it.
+        vendor = page.frame_locator('iframe').locator('#vendor')
+        for _ in range(12):
+            page.keyboard.press('Tab')
+            if vendor.evaluate('(e) => e === document.activeElement'):
+                page.keyboard.press('Enter')
+                break
+        else:
+            raise AssertionError('Vendor prompt not reachable by Tab')
+        assert vendor.inner_text() == 'clicked'
+        print('PASS keyboard Tab/Enter vendor prompt')
         for button, target in [('b-next', 1), ('b-next', 2), ('b-prev', 1), ('b-restart', 1)]:
             page.locator('#wake-controls').click()
             page.locator('#'+button).click()

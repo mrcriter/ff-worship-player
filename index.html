@@ -201,7 +201,6 @@ function mount(i) {
     events: {
       onReady: e => {
         if (e.target !== player) return;
-        e.target.getIframe().tabIndex = -1;
         e.target.playVideo();
         killCaptions(e.target);
         /* browsers only allow muted autoplay; the click on the start screen
