@@ -13,6 +13,10 @@
   #wake-controls { position: fixed; top: 1rem; left: 1rem; z-index: 9; padding: .65em 1em; border: 1px solid #aaa; border-radius: 1.5em; background: #18181a; color: white; cursor: pointer; }
   #wake-controls[hidden] { display: none; }
   #controls:has(button:focus-visible) { opacity: 1; pointer-events: auto; }
+  body.gap:not(.gap-revealed) #hud, body.gap:not(.gap-revealed) #controls,
+  body.gap:not(.gap-revealed) #err, body.gap:not(.gap-revealed) #wake-controls {
+    display: none;
+  }
 
   #hud {
     position: fixed; left: 4vw; bottom: 12vh; z-index: 5;
@@ -123,6 +127,7 @@ const errBox = document.getElementById("err");
 
 let player = null, index = 0, ticker = null, starting = false;
 let volume = 100, lastVolume = null, fadeFactor = 1;
+let gapTimer = null, gapGeneration = 0;
 
 /* Keep the operator's volume across videos, without treating our fade as a change. */
 function rememberVolume() {
@@ -137,6 +142,7 @@ function rememberVolume() {
 /* ---------- chrome that fades out when nobody touches the mouse ---------- */
 let hideT = null;
 function wake(ms = 4000) {
+  if (gapTimer !== null && !document.body.classList.contains("gap-revealed")) return;
   hud.classList.add("show");
   controls.classList.add("show");
   clearTimeout(hideT);
@@ -149,6 +155,11 @@ function wake(ms = 4000) {
   document.addEventListener(ev, () => wake(), { passive: true }));
 /* The iframe stays interactive for YouTube ads and prompts. */
 document.getElementById("wake-controls").addEventListener("click", () => wake());
+stage.addEventListener("click", () => {
+  if (gapTimer === null) return;
+  document.body.classList.add("gap-revealed");
+  wake();
+});
 
 function showHud(i) {
   const item = ITEMS[i];
@@ -173,13 +184,38 @@ function clearStage() {
   try { rememberVolume(); } catch (_) {}
   fadeFactor = 1;
   lastVolume = null;
-  if (player && player.destroy) { try { player.destroy(); } catch (_) {} }
+  const oldPlayer = player;
   player = null;
   window.__player = null;
+  if (oldPlayer && oldPlayer.destroy) { try { oldPlayer.destroy(); } catch (_) {} }
   stage.innerHTML = "";
 }
 
+function cancelGap() {
+  ++gapGeneration;
+  clearTimeout(gapTimer);
+  gapTimer = null;
+  document.body.classList.remove("gap", "gap-revealed");
+}
+
+function complete() {
+  if (gapTimer !== null || !player) return;
+  clearStage();
+  clearTimeout(hideT);
+  hud.classList.remove("show");
+  controls.classList.remove("show");
+  if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  document.body.classList.add("gap");
+  const generation = ++gapGeneration;
+  gapTimer = setTimeout(() => {
+    if (generation !== gapGeneration) return;
+    gapTimer = null;
+    next();
+  }, 10000);
+}
+
 function mount(i) {
+  cancelGap();
   index = Math.max(0, Math.min(ITEMS.length - 1, i));
   const item = ITEMS[index];
   if (item.once) playedOnce.add(index);   /* pre-service block runs once per session */
@@ -214,7 +250,7 @@ function mount(i) {
         if (e.target !== player) return;
         killCaptions(e.target);
         setPauseUi(e.data === YT.PlayerState.PLAYING);
-        if (e.data === YT.PlayerState.ENDED) next();
+        if (e.data === YT.PlayerState.ENDED) complete();
       },
       onError: e => { if (e.target === player) { errBox.textContent = "Video " + item.id + " error " + e.data; next(); } }
     }
@@ -224,8 +260,9 @@ function mount(i) {
 /* Advance ~2s before the true end so YouTube's end-screen links never appear. */
 function watchEnd() {
   clearInterval(ticker);
+  const watchedPlayer = player;
   ticker = setInterval(() => {
-    if (!player || !player.getDuration) return;
+    if (!player || player !== watchedPlayer || !player.getDuration) return;
     /* keep captions down even if YouTube re-enables them mid-video */
     if (player.getOption) {
       try {
@@ -240,9 +277,9 @@ function watchEnd() {
       fadeFactor = 0;
       lastVolume = null; /* zero is asynchronous; teardown must not reread the faded level */
       player.setVolume(0);
-      clearInterval(ticker); next(); return;
+      clearInterval(ticker); complete(); return;
     }
-    if (d > 0 && t > 0 && d - t <= 2) { clearInterval(ticker); next(); return; }
+    if (d > 0 && t > 0 && d - t <= 2) { clearInterval(ticker); complete(); return; }
     if (fade) {
       rememberVolume();
       fadeFactor = Math.max(0, Math.min(1, (fade[1] - t) / (fade[1] - fade[0])));
@@ -262,10 +299,12 @@ function next() {
   mount(Math.min(n, LOOP_END));
 }
 function prev() {
+  if (gapTimer !== null && index === 0) { mount(0); return; }
   if (index === 0) return;
   mount(index - 1);                                        /* from the first song this returns to the intro */
 }
 function restart() {
+  if (gapTimer !== null) { mount(index); return; }
   if (!player || !player.seekTo) return;
   player.seekTo(0, true);
   player.playVideo();
@@ -273,6 +312,7 @@ function restart() {
   showHud(index);
 }
 function togglePlay() {
+  if (gapTimer !== null) { next(); return; }
   if (!player || !player.getPlayerState) return;
   player.getPlayerState() === YT.PlayerState.PLAYING ? player.pauseVideo() : player.playVideo();
   wake(3000);
