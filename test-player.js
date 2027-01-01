@@ -99,6 +99,23 @@ p=mount(2); p.config.events.onStateChange({target:p,data:0}); run('wake()');
 assert(!element('controls').classList.contains('show'));
 element('stage').listeners.click(); assert(element('body').classList.contains('gap-revealed'));
 assert(element('controls').classList.contains('show'));
+// Timed completions must reveal Play, and that control must advance immediately.
+for (const kind of ['near', 'fade']) {
+  const i=kind==='fade'?4:2;
+  p=mount(i); p.config.events.onStateChange({target:p,data:1});
+  assert.equal(element('t-pause').textContent, 'Pause');
+  p.time=kind==='fade'?184:299; tick();
+  element('stage').listeners.click();
+  try {
+    assert(element('controls').classList.contains('show'));
+    assert.equal(element('t-pause').textContent, 'Play');
+    assert.equal(element('i-pause').style.display, 'none');
+    assert.equal(element('i-play').style.display, '');
+    console.log(`PASS: ${kind} completion reveals Play label and icon`);
+  } catch (error) { failures.push(`${kind} completion Play UI: ${error.message}`); }
+  element('b-pause').listeners.click({stopPropagation(){}});
+  assert.equal(run('index'),i+1); assert(context.__player);
+}
 // Manual next, previous, restart and play cancel the pending automatic timer.
 for (const [action,want] of [['next()',3],['prev()',1],['restart()',2],['togglePlay()',3]]) {
   p=mount(2); p.config.events.onStateChange({target:p,data:0});

@@ -201,6 +201,7 @@ function cancelGap() {
 function complete() {
   if (gapTimer !== null || !player) return;
   clearStage();
+  setPauseUi(false);
   clearTimeout(hideT);
   hud.classList.remove("show");
   controls.classList.remove("show");
