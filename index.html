@@ -238,7 +238,7 @@ function watchEnd() {
     if (fade && t >= fade[1]) {
       rememberVolume();
       fadeFactor = 0;
-      lastVolume = 0;
+      lastVolume = null; /* zero is asynchronous; teardown must not reread the faded level */
       player.setVolume(0);
       clearInterval(ticker); next(); return;
     }

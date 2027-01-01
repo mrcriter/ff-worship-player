@@ -2,7 +2,10 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
-const html = fs.readFileSync(__dirname + '/index.html', 'utf8');
+// PRIOR_HEAD runs this same suite against the exact committed pre-repair script.
+const html = process.env.PRIOR_HEAD
+  ? require('node:child_process').execFileSync('git', ['show', process.env.PRIOR_HEAD + ':index.html'], {cwd:__dirname, encoding:'utf8'})
+  : fs.readFileSync(__dirname + '/index.html', 'utf8');
 const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
 const elements = new Map();
 function element(id) {
@@ -16,7 +19,8 @@ class MockPlayer {
   ready() { this.config.events.onReady({target:this}); assert.notEqual(this.getIframe().tabIndex, -1); }
   playVideo() { this.state=1; } pauseVideo() { this.state=2; } unMute() { this.muted=false; }
   getPlayerState() { return this.state; } getDuration() { return this.duration; } getCurrentTime() { return this.time; }
-  getVolume() { return this.volume; } setVolume(v) { assert(v >= 0 && v <= 100); this.volume=v; }
+  getVolume() { if (this.trace) this.trace.push(['read', this.volume]); return this.volume; }
+  setVolume(v) { assert(v >= 0 && v <= 100); if (this.trace) this.trace.push(['set', v]); if (!(this.delayZero && v === 0)) this.volume=v; }
   seekTo(t) { this.time=t; } destroy() { this.destroyed=true; } unloadModule() {} setOption() {} getOption() { return {}; }
 }
 const context = vm.createContext({console, document:{getElementById:element,createElement:()=>element('new'),addEventListener(){},head:{appendChild(){}}}, location:{protocol:'http:'}, YT:{Player:MockPlayer,PlayerState:{PLAYING:1,ENDED:0}}, setInterval(fn){let id=++nextId;intervals.set(id,fn);return id;},clearInterval(id){intervals.delete(id)},setTimeout(fn){timeouts.push(fn);return ++nextId},clearTimeout(){}});
@@ -56,4 +60,23 @@ assert.equal(context.__player,p); assert.equal(p.volume,100); assert.equal(run('
 // A user change during a fade is converted back to the unfaded volume.
 p=mount(4); p.time=179; tick(); p.volume=30; tick(); assert.equal(p.volume,30);
 run('next()'); q=context.__player; q.ready(); assert.equal(q.volume,60);
-console.log('PASS: playlist, fades, bounds, pause, seeks, restart, skip/prev, volume round-trip, callbacks, normal end, loop');
+// Model iframe cached readback: the last fade command is visible, but zero is
+// only queued when teardown reads. Exercise both endings and a last-tick change.
+const failures = [];
+for (const i of [4, 5]) for (const changed of [false, true]) {
+  p=mount(3); p.volume=60; tick(); p=mount(i);
+  const [start, end] = Array.from(run(`ITEMS[${i}].fade`));
+  p.time=end-(end-start)*0.05; tick(); assert.equal(p.volume,3);
+  if (changed) p.volume=4.5; // 90 at the current 0.05 fade factor
+  p.delayZero=true; p.trace=[]; p.time=end; tick();
+  const expected=changed ? 90 : 60;
+  q=context.__player; q.ready();
+  try {
+    assert(Math.abs(q.volume-expected) < 1e-8, `next volume ${q.volume}, expected ${expected}`);
+    assert.deepEqual(p.trace, [['read', changed ? 4.5 : 3], ['set', 0]]);
+    assert(p.destroyed); assert.equal(run('index'),i+1);
+    console.log(`PASS: delayed zero fade ${i}, ${changed ? 'last-tick change' : 'unchanged'} baseline ${expected}`);
+  } catch (error) { failures.push(`fade ${i}, ${changed ? 'changed' : 'unchanged'}: ${error.message}`); }
+}
+if (failures.length) { console.error(failures.join('\n')); process.exitCode=1; }
+else console.log('PASS: playlist, fades, bounds, pause, seeks, restart, skip/prev, volume round-trip, callbacks, normal end, loop');
