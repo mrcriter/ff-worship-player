@@ -98,8 +98,8 @@ const ITEMS = [
   { type: "video", id: "ifFovH-dhHw", title: "Living Hope",            note: "Phil Wickham",         section: "Worship" },
   { type: "video", id: "UgWahIiG_bY", title: "Battle Belongs",         note: "Phil Wickham",         section: "Worship" },
   { type: "video", id: "U_flY5MIoLM", title: "Run to the Father",      note: "Cody Carnes",          section: "Worship" },
-  { type: "video", id: "AhLjRpLwlHg", title: "Tremble",                note: "Mosaic MSC",           section: "Worship", fade: [179, 184] },
-  { type: "video", id: "0_q3xdddl0E", title: "Your Grace Is Enough",   note: "Chris Tomlin",         section: "Worship" },
+  { type: "video", id: "AhLjRpLwlHg", title: "Tremble",                note: "Mosaic MSC",           section: "Worship", fade: [174, 184] },
+  { type: "video", id: "0_q3xdddl0E", title: "Your Grace Is Enough",   note: "Chris Tomlin",         section: "Worship", fade: [224, 235] },
   { type: "video", id: "zhmwQwXCK0o", title: "Lord I Need You",        note: "Matt Maher",           section: "Youth Worship" },
   { type: "video", id: "ZvotrMIdTQw", title: "Cornerstone",            note: "Hillsong Worship",     section: "Worship" },
   { type: "video", id: "q6-FalGV_l4", title: "Here I Am to Worship",   note: "Chris Tomlin",         section: "Youth Worship" },
@@ -235,7 +235,13 @@ function watchEnd() {
     }
     const d = player.getDuration(), t = player.getCurrentTime();
     const fade = ITEMS[index].fade;
-    if (fade && t >= fade[1]) { clearInterval(ticker); next(); return; }
+    if (fade && t >= fade[1]) {
+      rememberVolume();
+      fadeFactor = 0;
+      lastVolume = 0;
+      player.setVolume(0);
+      clearInterval(ticker); next(); return;
+    }
     if (d > 0 && t > 0 && d - t <= 2) { clearInterval(ticker); next(); return; }
     if (fade) {
       rememberVolume();
